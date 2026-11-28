@@ -18,15 +18,25 @@ app.use(
     standardHeaders: true,
     legacyHeaders: false,
     handler: (_request, response) => {
-      response
-        .status(429)
-        .json({ error: { message: "Too many requests" } });
+      response.status(429).json({
+        error: {
+          message: "Too many requests",
+          code: "RATE_LIMIT_EXCEEDED",
+          details: [],
+        },
+      });
     },
   }),
 );
 app.use("/api", apiRouter);
 app.use((_request, response) => {
-  response.status(404).json({ error: { message: "Route not found" } });
+  response.status(404).json({
+    error: {
+      message: "Route not found",
+      code: "NOT_FOUND",
+      details: [],
+    },
+  });
 });
 app.use(errorMiddleware);
 

@@ -1,47 +1,81 @@
 import type { ErrorRequestHandler } from "express";
-import { env } from "../config/env";
+import { z } from "zod";
+import { ApiError } from "../utils/api-error";
 
 interface ErrorResponse {
   error: {
     message: string;
-    stack?: string;
+    code: string;
+    details: ApiError["details"];
   };
 }
 
-function getStatusCode(error: unknown): number {
-  if (typeof error !== "object" || error === null) {
-    return 500;
+function hasErrorType(error: unknown, type: string): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "type" in error &&
+    error.type === type
+  );
+}
+
+function normalizeError(error: unknown): ApiError {
+  if (error instanceof ApiError) {
+    return error;
   }
 
-  const candidate = error as { status?: unknown; statusCode?: unknown };
-  const status = candidate.status ?? candidate.statusCode;
+  if (error instanceof z.ZodError) {
+    return new ApiError(
+      400,
+      "VALIDATION_ERROR",
+      "Invalid request data",
+      error.issues.map((issue) => ({
+        field: issue.path.map(String).join("."),
+        message: issue.message,
+      })),
+    );
+  }
 
-  return typeof status === "number" &&
-    Number.isInteger(status) &&
-    status >= 400 &&
-    status <= 599
-    ? status
-    : 500;
+  if (hasErrorType(error, "entity.parse.failed")) {
+    return new ApiError(400, "INVALID_JSON", "Request body contains invalid JSON");
+  }
+
+  if (hasErrorType(error, "entity.too.large")) {
+    return new ApiError(413, "PAYLOAD_TOO_LARGE", "Request body is too large");
+  }
+
+  return new ApiError(
+    500,
+    "INTERNAL_SERVER_ERROR",
+    "Internal server error",
+  );
 }
 
 export const errorMiddleware: ErrorRequestHandler = (
   error: unknown,
   _request,
   response,
-  _next,
+  next,
 ) => {
-  const statusCode = getStatusCode(error);
-  const message =
-    statusCode === 500 && env.NODE_ENV === "production"
-      ? "Internal server error"
-      : error instanceof Error
-        ? error.message
-        : "An unexpected error occurred";
-  const body: ErrorResponse = { error: { message } };
-
-  if (env.NODE_ENV !== "production" && error instanceof Error && error.stack) {
-    body.error.stack = error.stack;
+  if (response.headersSent) {
+    next(error);
+    return;
   }
 
-  response.status(statusCode).json(body);
+  const apiError = normalizeError(error);
+  if (apiError.statusCode >= 500) {
+    console.error("Unhandled API error", {
+      name: error instanceof Error ? error.name : "UnknownError",
+    });
+  }
+
+  const body: ErrorResponse = {
+    error: {
+      message: apiError.message,
+      code: apiError.code,
+      details: apiError.details,
+    },
+  };
+
+  response.status(apiError.statusCode).json(body);
 };
