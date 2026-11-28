@@ -18,6 +18,7 @@ coverage/
 *.sqlite3
 *.db
 *.db-journal
+backend/data/
 
 # Uploaded medical documents
 storage/uploads/*
