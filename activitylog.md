@@ -1,0 +1,102 @@
+# HomeDoc — Activity Log
+
+This document records the development progress, completed tasks, testing, issues, and Git milestones of HomeDoc.
+
+---
+
+## 28 November 2026 — Project Foundation
+
+### Completed
+
+- Established the HomeDoc repository and development branch.
+- Created the backend directory structure.
+- Configured Node.js, TypeScript and npm.
+- Installed backend dependencies.
+- Configured environment variables and `.gitignore`.
+- Set up SQLite using `better-sqlite3`.
+- Implemented the database connection with:
+  - Foreign key enforcement.
+  - WAL journal mode.
+  - 5000 ms busy timeout.
+- Created the migration runner.
+- Designed and created 10 database migrations:
+  1. Users
+  2. Sessions
+  3. User preferences
+  4. Medical documents
+  5. Document extractions
+  6. Medications
+  7. Medication logs
+  8. Health measurements
+  9. Appointments
+  10. Audit logs
+- Implemented the initial Express backend foundation.
+- Added environment validation using Zod.
+- Added Helmet security middleware.
+- Configured credentialed CORS.
+- Added JSON request parsing with a 1 MB limit.
+- Added API rate limiting.
+- Implemented centralized error handling.
+- Created the health-check endpoint at `/api/health`.
+- Created the API route registration structure.
+- Implemented server startup and error handling.
+
+### Verification
+
+- All 10 migrations recorded successfully.
+- Verified all 11 database tables, including `schema_migrations`.
+- Verified repeated migration execution.
+- TypeScript typecheck passed.
+- TypeScript build passed.
+- Health endpoint returned HTTP 200.
+- CORS credentials header verified.
+- Unknown routes returned HTTP 404.
+- Production error responses did not expose stack traces.
+- Invalid environment configuration was rejected.
+
+### Git
+
+- Active branch: `feature/homedoc-mvp`
+- Commit: `b668d3d`
+- Commit message: `feat: establish backend and database foundation`
+- Working tree verified clean after commit.
+
+### Current Project Status
+
+Completed:
+- Project foundation
+- Database foundation
+- Express backend foundation
+
+Pending:
+- Authentication and user management
+- Medical document management
+- Medication management
+- Health measurements
+- Appointment management
+- Frontend implementation
+- AI-assisted functionality
+- Comprehensive testing and deployment
+
+### Next Steps
+
+1. Design authentication API contracts.
+2. Implement user registration.
+3. Implement password hashing and login.
+4. Implement secure session management.
+5. Add authentication middleware.
+6. Test authentication workflows.
+
+---
+
+## Development Documentation Policy
+
+For every important milestone, record:
+
+- Features implemented
+- Files created or modified
+- Technical decisions
+- Tests performed and their results
+- Problems encountered and resolutions
+- Git commit reference
+- Remaining tasks
