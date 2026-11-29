@@ -42,27 +42,27 @@
 # 2. Identity & Access Management
 
 ### Account Lifecycle
-- [ ] User registration
-- [ ] Input validation and normalization
-- [ ] Duplicate account prevention
-- [ ] Password hashing with bcrypt
-- [ ] User login and credential verification
-- [ ] Logout
+- [x] User registration
+- [x] Input validation and normalization
+- [x] Duplicate account prevention
+- [x] Password hashing with bcrypt
+- [x] User login and credential verification
+- [x] Logout
 - [ ] Password change
 - [ ] Account deletion
 
 ### Session Security
-- [ ] Cryptographically secure session tokens
-- [ ] Hashed session token storage
-- [ ] HTTP-only cookie authentication
-- [ ] Secure cookie configuration in production
-- [ ] Session expiration
-- [ ] Session revocation
-- [ ] Authentication middleware
-- [ ] Login rate limiting and abuse protection
+- [x] Cryptographically secure session tokens
+- [x] Hashed session token storage
+- [x] HTTP-only cookie authentication
+- [x] Secure cookie configuration in production
+- [x] Session expiration
+- [x] Session revocation
+- [x] Authentication middleware
+- [x] Login rate limiting and abuse protection
 
 ### Authorization
-- [ ] Authenticated user context
+- [x] Authenticated user context
 - [ ] User-scoped database queries
 - [ ] Resource ownership validation
 - [ ] Cross-user access prevention
@@ -282,9 +282,9 @@ AI output is informational and must not be presented as a medical diagnosis or p
 
 ### Backend
 - [ ] Unit testing
-- [ ] API integration testing
+- [x] API integration testing (authentication lifecycle)
 - [ ] Database testing
-- [ ] Authentication testing
+- [x] Authentication testing
 - [ ] Authorization testing
 - [ ] Document processing testing
 - [ ] Medication workflow testing
@@ -329,7 +329,8 @@ AI output is informational and must not be presented as a medical diagnosis or p
 | Repository and project setup | Implemented |
 | Database schema and migrations | Implemented |
 | Express backend foundation | Implemented |
-| Authentication | Pending |
+| Authentication lifecycle (registration, login, logout, current user) | Implemented |
+| Authorization for application resources | Pending |
 | Core application APIs | Pending |
 | Frontend | Pending |
 | AI capabilities | Pending |

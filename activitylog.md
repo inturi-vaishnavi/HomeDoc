@@ -100,3 +100,34 @@ For every important milestone, record:
 - Problems encountered and resolutions
 - Git commit reference
 - Remaining tasks
+
+---
+
+## 29 November 2026 — Authentication Lifecycle
+
+### Completed
+
+- Implemented server-side session validation using SHA-256 token hashes.
+- Reject expired, revoked and inactive-user sessions.
+- Added authentication middleware that attaches the authenticated session
+  and safe public user data to the request.
+- Implemented `GET /api/auth/me` with a safe public-user response.
+- Implemented idempotent `POST /api/auth/logout`, revoking only the presented
+  session and clearing the cookie even when the session is invalid.
+- Preserved the existing CSRF Origin and JSON content-type checks.
+- Updated the API contracts and implementation tracker.
+
+### Verification
+
+- `npm run typecheck` — passed.
+- `npm run build` — passed.
+- `npm test` — passed (15 tests, 0 failures), including authenticated and
+  unauthenticated `/me`, missing/invalid/expired/revoked/inactive sessions,
+  logout revocation isolation, repeated logout, cookie clearing and CSRF.
+- No migration or dependency changes were required.
+
+### Remaining
+
+- Application-resource authorization and user-scoped data access remain
+  unimplemented.
+- No Git commit was created for this milestone.

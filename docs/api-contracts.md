@@ -57,7 +57,8 @@ Collection responses:
 {
   "error": {
     "message": "A descriptive error message",
-    "code": "VALIDATION_ERROR"
+    "code": "VALIDATION_ERROR",
+    "details": []
   }
 }
 ```
@@ -69,9 +70,12 @@ Validation errors may include field-level details:
   "error": {
     "message": "Invalid request data",
     "code": "VALIDATION_ERROR",
-    "details": {
-      "email": "Enter a valid email address"
-    }
+    "details": [
+      {
+        "field": "email",
+        "message": "Enter a valid email address"
+      }
+    ]
   }
 }
 ```
@@ -85,7 +89,7 @@ Validation errors may include field-level details:
 | 204 | Successful request with no response body |
 | 400 | Invalid request |
 | 401 | Authentication required or invalid |
-| 403 | Authenticated but not authorized |
+| 403 | Request is forbidden, including a rejected CSRF origin |
 | 404 | Resource not found |
 | 409 | Resource conflict |
 | 413 | Uploaded file exceeds allowed size |
@@ -114,8 +118,12 @@ Response — `200 OK`
 ## 4. Authentication APIs
 
 Authentication uses server-managed sessions.
+Unsafe authentication requests require an `Origin` matching the configured
+frontend origin and an `application/json` content type.
 
 ### POST `/auth/register`
+
+**Status:** Implemented
 
 Creates a new user account.
 
@@ -145,6 +153,8 @@ Response — `201 Created`
 ```
 
 ### POST `/auth/login`
+
+**Status:** Implemented
 
 Authenticates an existing user.
 
@@ -176,15 +186,26 @@ A successful login establishes a session using an HTTP-only cookie.
 
 ### POST `/auth/logout`
 
+**Status:** Implemented
+
 Ends the current authenticated session.
+
+Request body: none.
 
 Response — `204 No Content`
 
-The active session is revoked and its cookie is cleared.
+The session matching the presented cookie is revoked and the cookie is cleared.
+The endpoint is idempotent and clears the cookie even when it is missing,
+expired, revoked or otherwise invalid.
 
 ### GET `/auth/me`
 
+**Status:** Implemented
+
 Retrieves the currently authenticated user.
+
+Requires a valid session cookie. Missing, invalid, expired, revoked or
+inactive-user sessions receive `401 Unauthorized`.
 
 Response — `200 OK`
 

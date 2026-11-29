@@ -1,5 +1,9 @@
-import { serialize, type CookieSerializeOptions } from "cookie";
-import type { Response } from "express";
+import {
+  parse,
+  serialize,
+  type CookieSerializeOptions,
+} from "cookie";
+import type { Request, Response } from "express";
 import { env } from "../../config/env";
 import { SESSION_LIFETIME_SECONDS } from "./session.service";
 
@@ -39,6 +43,19 @@ export function createClearedSessionCookie(
   });
 }
 
+export function getSessionToken(request: Pick<Request, "headers">): string | undefined {
+  const cookieHeader = request.headers.cookie;
+  if (!cookieHeader) {
+    return undefined;
+  }
+
+  return parse(cookieHeader)[SESSION_COOKIE_NAME];
+}
+
 export function appendSessionCookie(response: Response, token: string): void {
   response.append("Set-Cookie", createSessionCookie(token));
+}
+
+export function appendClearedSessionCookie(response: Response): void {
+  response.append("Set-Cookie", createClearedSessionCookie());
 }
