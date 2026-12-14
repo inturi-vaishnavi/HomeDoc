@@ -90,6 +90,10 @@
 
 # 4. Medical Records & Document Intelligence
 
+### Database & API Contract Alignment
+- [x] Add nullable document title and date metadata columns
+- [x] Align planned upload, download, and soft-deletion contracts
+
 ### Document Library
 - [ ] PDF upload
 - [ ] File type and size validation

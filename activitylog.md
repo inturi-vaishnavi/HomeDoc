@@ -186,3 +186,30 @@ For every important milestone, record:
 
 - Resource-level ownership enforcement and cross-user isolation tests remain
   pending for all resource modules.
+
+---
+
+## 14 December 2026 — Medical Document Schema & Contract Alignment
+
+### Completed
+
+- Added migration `011_add_document_title_and_date.sql` with nullable
+  `title` and `document_date` columns on `medical_documents`.
+- Updated the planned document API contract: title and category are required
+  for new uploads, category maps to `document_type`, and optional
+  `documentDate` maps to `document_date` in `YYYY-MM-DD` format.
+- Documented the original filename as untrusted display metadata, an
+  authenticated owner-verified download endpoint, and soft deletion through
+  `deleted_at` without immediate hard deletion of the database record.
+- Updated the implementation tracker for this schema and contract alignment.
+  Upload, storage, and document API implementation remain pending.
+
+### Verification
+
+- In-memory migration preservation check — passed; existing document values
+  remained unchanged and both added columns were `NULL`.
+- `npm test` — passed (22 tests, 0 failures); migration 011 applied in the
+  test database.
+- `git diff --check` — passed.
+- No migration was run against the configured application database.
+- No Git commit was created.

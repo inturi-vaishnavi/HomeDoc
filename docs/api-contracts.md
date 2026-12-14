@@ -313,6 +313,8 @@ Request:
 
 All endpoints require authentication.
 
+**Status:** Planned
+
 ### GET `/documents`
 
 Retrieves the user's medical documents.
@@ -323,9 +325,15 @@ Uploads a medical document using `multipart/form-data`.
 
 Fields:
 - `file` — Required document.
-- `title` — Optional title.
-- `category` — Optional category.
-- `documentDate` — Optional document date.
+- `title` — Required title.
+- `category` — Required document category; maps to `medical_documents.document_type`.
+  Supported values: `prescription`, `blood_report`, `scan_report`,
+  `discharge_summary`, `medical_bill`, `other`.
+- `documentDate` — Optional date-only value in `YYYY-MM-DD` format; maps to
+  `medical_documents.document_date`.
+
+The original filename comes from multipart file metadata and is retained only
+as untrusted display metadata. It is never used as a filesystem path.
 
 ### GET `/documents/:documentId`
 
@@ -337,7 +345,17 @@ Updates document metadata.
 
 ### DELETE `/documents/:documentId`
 
-Deletes a document and handles its associated records and stored file.
+Soft-deletes the document by setting `deleted_at`. A deleted document is no
+longer available through normal list, detail, or download operations. Physical
+file cleanup is handled separately; the database record is retained and is not
+immediately hard-deleted.
+
+### GET `/documents/:documentId/download`
+
+**Status:** Planned
+
+Downloads the document file. Requires authentication and verifies that the
+document belongs to the authenticated user. Storage paths are not exposed.
 
 ### POST `/documents/:documentId/extractions`
 
