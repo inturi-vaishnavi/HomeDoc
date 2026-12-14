@@ -94,6 +94,14 @@
 - [x] Add nullable document title and date metadata columns
 - [x] Align planned upload, download, and soft-deletion contracts
 
+### Upload Middleware Foundation
+- [x] Single-file staging middleware with bounded multipart input
+- [x] Server-generated UUID filenames and declared MIME type filtering
+- [x] Request-scoped staged-file cleanup on parser and metadata errors
+- [x] Surface cleanup failures while preserving the original error as cause
+- [ ] Validate file content using signatures
+- [ ] Integrate the middleware into an authenticated, CSRF-protected upload API
+
 ### Document Library
 - [ ] PDF upload
 - [ ] File type and size validation
@@ -335,6 +343,7 @@ AI output is informational and must not be presented as a medical diagnosis or p
 | Express backend foundation | Implemented |
 | Authentication lifecycle (registration, login, logout, current user) | Implemented |
 | Profile editing and password change | Implemented |
+| Document upload middleware foundation | Implemented; API integration pending |
 | Authorization for application resources | Pending |
 | Core application APIs | Pending |
 | Frontend | Pending |

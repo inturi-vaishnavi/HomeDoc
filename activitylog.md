@@ -213,3 +213,28 @@ For every important milestone, record:
 - `git diff --check` — passed.
 - No migration was run against the configured application database.
 - No Git commit was created.
+
+---
+
+## 14 December 2026 — Document Upload Middleware Foundation
+
+### Completed
+
+- Implemented the Multer middleware foundation for one document file per
+  request, UUID-generated staging filenames, a 10 MiB file limit, bounded
+  multipart input, and an allowlist for declared PDF, JPEG and PNG MIME types.
+- Added request-scoped cleanup for staged or partially written files when
+  parsing or metadata validation fails. Cleanup failures are surfaced, with
+  the original upload error retained as the cause.
+- Documented that application startup must await storage initialization before
+  accepting uploads.
+- Upload routes, content-signature validation, permanent file placement and
+  document database operations remain pending.
+
+### Verification
+
+- `npm test` — passed (36 tests, 0 failures).
+- `npm run typecheck` — passed.
+- `npm run build` — passed.
+- `git diff --check` — passed, with existing line-ending warnings.
+- No Git commit was created.

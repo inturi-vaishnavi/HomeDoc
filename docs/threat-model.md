@@ -108,6 +108,18 @@ GET /api/documents/{another-users-document-id}
 - Use safe document parsing libraries.
 - Consider malware scanning before production deployment.
 
+**Verified middleware controls:** The upload middleware applies a 10 MiB limit,
+filters declared MIME types, generates UUID staging filenames, and tracks staged
+paths per request. On parser or metadata errors it attempts to remove that
+request's staged files before forwarding the error; cleanup failures are
+surfaced with the original error preserved as the cause.
+
+**Remaining risks:** Declared MIME types do not prove file content. Signature
+validation, authenticated and CSRF-protected route integration, permanent file
+placement, ownership checks, and download/deletion operations are not yet
+implemented. The middleware foundation does not constitute a complete or
+securely integrated upload feature.
+
 ### 3.5 Session Hijacking
 
 **Threat:** An attacker obtains a valid session credential and impersonates a user.
