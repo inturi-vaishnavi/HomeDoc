@@ -48,7 +48,7 @@
 - [x] Password hashing with bcrypt
 - [x] User login and credential verification
 - [x] Logout
-- [ ] Password change
+- [x] Password change
 - [ ] Account deletion
 
 ### Session Security
@@ -69,8 +69,8 @@
 - [ ] Authorization integration tests
 
 ### User Preferences
-- [ ] User profile
-- [ ] Profile editing
+- [x] User profile
+- [x] Profile editing
 - [ ] Timezone preferences
 - [ ] Reminder preferences
 - [ ] Language preferences
@@ -330,6 +330,7 @@ AI output is informational and must not be presented as a medical diagnosis or p
 | Database schema and migrations | Implemented |
 | Express backend foundation | Implemented |
 | Authentication lifecycle (registration, login, logout, current user) | Implemented |
+| Profile editing and password change | Implemented |
 | Authorization for application resources | Pending |
 | Core application APIs | Pending |
 | Frontend | Pending |

@@ -1,10 +1,12 @@
 import { Router } from "express";
-import healthRouter from "./health.routes";
 import authRouter from "../modules/auth/auth.routes";
+import userRouter from "../modules/users/user.routes";
+import healthRouter from "./health.routes";
 
 const apiRouter = Router();
 
 apiRouter.use(healthRouter);
 apiRouter.use("/auth", authRouter);
+apiRouter.use("/users", userRouter);
 
 export default apiRouter;

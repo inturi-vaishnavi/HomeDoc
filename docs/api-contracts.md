@@ -225,13 +225,13 @@ Response — `200 OK`
 
 All endpoints require authentication.
 
-### GET `/users/me`
-
-Retrieves the current user's profile.
-
 ### PATCH `/users/me`
 
-Updates profile information.
+**Status:** Implemented
+
+Updates the authenticated user's name. The name is trimmed and must contain
+2–100 characters. The user identity is taken from the authenticated session;
+the request cannot select another user.
 
 Request:
 
@@ -240,6 +240,57 @@ Request:
   "name": "John Smith"
 }
 ```
+
+Response — `200 OK`
+
+```json
+{
+  "message": "Profile updated successfully",
+  "data": {
+    "user": {
+      "id": "user-uuid",
+      "name": "John Smith",
+      "email": "john@example.com"
+    }
+  }
+}
+```
+
+Invalid input receives `400 VALIDATION_ERROR`; unauthenticated requests receive
+`401 Unauthorized`.
+
+### POST `/users/me/password`
+
+**Status:** Implemented
+
+Changes the authenticated user's password. `newPassword` must be at least
+8 characters and no more than 72 UTF-8 bytes.
+
+Request:
+
+```json
+{
+  "currentPassword": "CurrentPassword123",
+  "newPassword": "NewPassword123"
+}
+```
+
+Response — `200 OK`
+
+```json
+{
+  "message": "Password updated successfully"
+}
+```
+
+A successful change revokes all of the user's existing sessions, including
+the current session, and clears the session cookie. The user must log in again.
+An incorrect current password receives `401 CURRENT_PASSWORD_INVALID`;
+invalid input receives `400 VALIDATION_ERROR`. Passwords and password hashes
+are never included in responses.
+
+Both write endpoints require the configured frontend `Origin` and
+`application/json` content type.
 
 ### GET `/users/me/preferences`
 

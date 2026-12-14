@@ -131,3 +131,35 @@ For every important milestone, record:
 - Application-resource authorization and user-scoped data access remain
   unimplemented.
 - No Git commit was created for this milestone.
+
+---
+
+## Profile & Password Management
+
+### Completed
+
+- Added authenticated `PATCH /api/users/me` to trim and validate the user's
+  name, update `updated_at`, and return only public user fields.
+- Added authenticated `POST /api/users/me/password` to verify the current
+  password and apply the existing bcrypt hashing policy to the new password.
+- Password changes atomically update the password hash and revoke all active
+  sessions; the current cookie is cleared so the user must log in again.
+- Reused the existing database connection, auth middleware, CSRF protection,
+  password validation and error response format. No schema or dependency
+  changes were needed.
+- Updated the API contracts and implementation tracker.
+
+### Verification
+
+- `npm run typecheck` — passed.
+- `npm run build` — passed.
+- `npm test` — passed (22 tests, 0 failures), including profile validation and
+  user isolation, CSRF rejection, password validation, incorrect current
+  password, successful password change and revocation of all sessions.
+- `git diff --check` — passed.
+- No Git commit was created.
+
+### Remaining
+
+- Account deletion and application-resource authorization remain
+  unimplemented.

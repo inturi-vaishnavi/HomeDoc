@@ -16,25 +16,26 @@ authRouter.use(csrfProtection);
 authRouter.post("/register", registerController);
 authRouter.post("/logout", logoutController);
 authRouter.get("/me", requireAuth, currentUserController);
+export const loginRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 5,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skipSuccessfulRequests: true,
+  skip: (request) => !loginSchema.safeParse(request.body).success,
+  handler: (_request, response) => {
+    response.status(429).json({
+      error: {
+        message: "Too many login attempts",
+        code: "LOGIN_RATE_LIMIT_EXCEEDED",
+        details: [],
+      },
+    });
+  },
+});
 authRouter.post(
   "/login",
-  rateLimit({
-    windowMs: 15 * 60 * 1000,
-    limit: 5,
-    standardHeaders: true,
-    legacyHeaders: false,
-    skipSuccessfulRequests: true,
-    skip: (request) => !loginSchema.safeParse(request.body).success,
-    handler: (_request, response) => {
-      response.status(429).json({
-        error: {
-          message: "Too many login attempts",
-          code: "LOGIN_RATE_LIMIT_EXCEEDED",
-          details: [],
-        },
-      });
-    },
-  }),
+  loginRateLimiter,
   loginController,
 );
 

@@ -7,10 +7,13 @@ import path from "node:path";
 import type Database from "better-sqlite3";
 import bcrypt from "bcryptjs";
 import { parse } from "cookie";
+import { ipKeyGenerator } from "express-rate-limit";
+import type { RateLimitRequestHandler } from "express-rate-limit";
 import { after, before, test } from "node:test";
 import type { Express } from "express";
 import type { Server } from "node:http";
 import { registrationSchema } from "../src/modules/auth/auth.schemas";
+import { changePasswordSchema } from "../src/modules/users/user.schemas";
 
 const frontendOrigin = "http://localhost:5173";
 
@@ -48,6 +51,7 @@ let createSessionCookie: (
 let createClearedSessionCookie: (isProduction?: boolean) => string;
 let loginTestEmail: string;
 let loginTestPassword: string;
+let loginRateLimiter: RateLimitRequestHandler;
 
 before(async () => {
   temporaryDirectory = mkdtempSync(
@@ -71,6 +75,11 @@ before(async () => {
       default: Express;
     }
   ).default;
+  loginRateLimiter = (
+    require("../src/modules/auth/auth.routes") as {
+      loginRateLimiter: RateLimitRequestHandler;
+    }
+  ).loginRateLimiter;
   const cookieUtilities = require("../src/modules/auth/auth.cookies") as {
     createSessionCookie: (token: string, isProduction?: boolean) => string;
     createClearedSessionCookie: (isProduction?: boolean) => string;
@@ -169,6 +178,46 @@ async function postLogout(
   });
 }
 
+async function patchProfile(
+  token: string | undefined,
+  body: unknown,
+  origin: string | null = frontendOrigin,
+): Promise<Response> {
+  const headers = new Headers({ "Content-Type": "application/json" });
+  if (token) {
+    headers.set("Cookie", `homedoc_session=${encodeURIComponent(token)}`);
+  }
+  if (origin !== null) {
+    headers.set("Origin", origin);
+  }
+
+  return fetch(`${baseUrl}/api/users/me`, {
+    method: "PATCH",
+    headers,
+    body: JSON.stringify(body),
+  });
+}
+
+async function postPasswordChange(
+  token: string | undefined,
+  body: unknown,
+  origin: string | null = frontendOrigin,
+): Promise<Response> {
+  const headers = new Headers({ "Content-Type": "application/json" });
+  if (token) {
+    headers.set("Cookie", `homedoc_session=${encodeURIComponent(token)}`);
+  }
+  if (origin !== null) {
+    headers.set("Origin", origin);
+  }
+
+  return fetch(`${baseUrl}/api/users/me/password`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify(body),
+  });
+}
+
 function getSessionToken(response: Response): string {
   const setCookie = response.headers.get("set-cookie");
   assert.ok(setCookie);
@@ -182,6 +231,50 @@ function getSessionToken(response: Response): string {
 async function readError(response: Response): Promise<ErrorResponse> {
   return (await response.json()) as ErrorResponse;
 }
+
+test("limits failed logins to five and excludes successful logins", async () => {
+  const limiterKey = ipKeyGenerator("::ffff:127.0.0.1");
+  loginRateLimiter.resetKey(limiterKey);
+
+  try {
+    const email = `${randomUUID()}@example.com`;
+    const password = "rate-limit-test-password";
+    const registration = await postRegistration({
+      name: "Rate Limit Test",
+      email,
+      password,
+    });
+    assert.equal(registration.status, 201);
+
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      const success = await postLogin({ email, password });
+      assert.equal(success.status, 200);
+    }
+
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      const failure = await postLogin({
+        email,
+        password: "wrong-rate-limit-password",
+      });
+      assert.equal(failure.status, 401);
+    }
+
+    const sixthFailure = await postLogin({
+      email,
+      password: "wrong-rate-limit-password",
+    });
+    assert.equal(sixthFailure.status, 429);
+    assert.deepEqual(await sixthFailure.json(), {
+      error: {
+        message: "Too many login attempts",
+        code: "LOGIN_RATE_LIMIT_EXCEEDED",
+        details: [],
+      },
+    });
+  } finally {
+    loginRateLimiter.resetKey(limiterKey);
+  }
+});
 
 test("registers a user, hashes secrets, creates a seven-day session and cookie", async () => {
   const password = "test-password-123";
@@ -540,35 +633,347 @@ test("returns the same generic unauthorized response for invalid credentials and
   });
 });
 
-test("limits failed logins to five and excludes successful logins", async () => {
-  for (let attempt = 0; attempt < 5; attempt += 1) {
-    const success = await postLogin({
-      email: loginTestEmail,
-      password: loginTestPassword,
-    });
-    assert.equal(success.status, 200);
-  }
-
-  for (let attempt = 0; attempt < 2; attempt += 1) {
-    const failure = await postLogin({
-      email: loginTestEmail,
-      password: "wrong-login-password",
-    });
-    assert.equal(failure.status, 401);
-  }
-
-  const thirdAdditionalFailure = await postLogin({
-    email: loginTestEmail,
-    password: "wrong-login-password",
+test("updates only the authenticated user's trimmed full name", async () => {
+  const firstEmail = `${randomUUID()}@example.com`;
+  const secondEmail = `${randomUUID()}@example.com`;
+  const firstRegistration = await postRegistration({
+    name: "First User",
+    email: firstEmail,
+    password: "first-user-password",
   });
-  assert.equal(thirdAdditionalFailure.status, 429);
-  assert.deepEqual(await thirdAdditionalFailure.json(), {
-    error: {
-      message: "Too many login attempts",
-      code: "LOGIN_RATE_LIMIT_EXCEEDED",
-      details: [],
+  const secondRegistration = await postRegistration({
+    name: "Second User",
+    email: secondEmail,
+    password: "second-user-password",
+  });
+  assert.equal(firstRegistration.status, 201);
+  assert.equal(secondRegistration.status, 201);
+
+  const firstToken = getSessionToken(firstRegistration);
+  const firstUser = (
+    (await firstRegistration.json()) as {
+      data: { user: { id: string } };
+    }
+  ).data.user;
+  const secondUser = (
+    (await secondRegistration.json()) as {
+      data: { user: { id: string } };
+    }
+  ).data.user;
+  const initialUpdatedAt = database
+    .prepare<[string], { updated_at: string }>(
+      "SELECT updated_at FROM users WHERE id = ?",
+    )
+    .get(firstUser.id)?.updated_at;
+
+  const response = await patchProfile(firstToken, {
+    name: "  Updated First User  ",
+    userId: secondUser.id,
+  });
+  assert.equal(response.status, 200);
+  const responseBody = (await response.json()) as {
+    message: string;
+    data: { user: { id: string; name: string; email: string } };
+  };
+  assert.equal(responseBody.message, "Profile updated successfully");
+  assert.deepEqual(responseBody.data.user, {
+    id: firstUser.id,
+    name: "Updated First User",
+    email: firstEmail,
+  });
+  const firstStoredUser = database
+    .prepare<[string], { full_name: string; updated_at: string }>(
+      "SELECT full_name, updated_at FROM users WHERE id = ?",
+    )
+    .get(firstUser.id);
+  const secondStoredUser = database
+    .prepare<[string], { full_name: string }>(
+      "SELECT full_name FROM users WHERE id = ?",
+    )
+    .get(secondUser.id);
+  assert.equal(firstStoredUser?.full_name, "Updated First User");
+  assert.notEqual(firstStoredUser?.updated_at, initialUpdatedAt);
+  assert.equal(secondStoredUser?.full_name, "Second User");
+  assert.deepEqual(Object.keys(responseBody.data.user).sort(), [
+    "email",
+    "id",
+    "name",
+  ]);
+});
+
+test("rejects invalid and unauthenticated profile updates without changing data", async () => {
+  const email = `${randomUUID()}@example.com`;
+  const registration = await postRegistration({
+    name: "Profile Validation",
+    email,
+    password: "profile-validation-password",
+  });
+  assert.equal(registration.status, 201);
+  const token = getSessionToken(registration);
+  const user = (
+    (await registration.json()) as { data: { user: { id: string } } }
+  ).data.user;
+
+  const unauthenticated = await patchProfile(undefined, { name: "Changed" });
+  assert.equal(unauthenticated.status, 401);
+  assert.equal((await readError(unauthenticated)).error.code, "AUTHENTICATION_REQUIRED");
+  const unauthenticatedPasswordChange = await postPasswordChange(undefined, {
+    currentPassword: "current-password",
+    newPassword: "new-password",
+  });
+  assert.equal(unauthenticatedPasswordChange.status, 401);
+  assert.equal(
+    (await readError(unauthenticatedPasswordChange)).error.code,
+    "AUTHENTICATION_REQUIRED",
+  );
+
+  const invalidNames: unknown[] = [
+    { name: "A" },
+    { name: " ".repeat(3) },
+    { name: "x".repeat(101) },
+    {},
+  ];
+  for (const body of invalidNames) {
+    const response = await patchProfile(token, body);
+    assert.equal(response.status, 400);
+    assert.equal((await readError(response)).error.code, "VALIDATION_ERROR");
+  }
+
+  const storedName = database
+    .prepare<[string], { full_name: string }>(
+      "SELECT full_name FROM users WHERE id = ?",
+    )
+    .get(user.id)?.full_name;
+  assert.equal(storedName, "Profile Validation");
+});
+
+test("rejects profile and password changes when CSRF checks fail", async () => {
+  const email = `${randomUUID()}@example.com`;
+  const registration = await postRegistration({
+    name: "CSRF User Management",
+    email,
+    password: "csrf-user-management-password",
+  });
+  assert.equal(registration.status, 201);
+  const token = getSessionToken(registration);
+
+  const profileResponse = await patchProfile(
+    token,
+    { name: "Should Not Change" },
+    "https://attacker.example",
+  );
+  assert.equal(profileResponse.status, 403);
+  assert.equal(
+    (await readError(profileResponse)).error.code,
+    "CSRF_ORIGIN_INVALID",
+  );
+
+  const passwordResponse = await postPasswordChange(
+    token,
+    {
+      currentPassword: "csrf-user-management-password",
+      newPassword: "new-valid-password",
     },
+    null,
+  );
+  assert.equal(passwordResponse.status, 403);
+  assert.equal(
+    (await readError(passwordResponse)).error.code,
+    "CSRF_ORIGIN_INVALID",
+  );
+  assert.equal((await getCurrentUser(token)).status, 200);
+});
+
+test("rejects incorrect current passwords without changing password or sessions", async () => {
+  const email = `${randomUUID()}@example.com`;
+  const oldPassword = "correct-current-password";
+  const registration = await postRegistration({
+    name: "Password Change User",
+    email,
+    password: oldPassword,
   });
+  assert.equal(registration.status, 201);
+  const token = getSessionToken(registration);
+  const user = (
+    (await registration.json()) as { data: { user: { id: string } } }
+  ).data.user;
+  const originalHash = database
+    .prepare<[string], { password_hash: string }>(
+      "SELECT password_hash FROM users WHERE id = ?",
+    )
+    .get(user.id)?.password_hash;
+  assert.ok(originalHash);
+
+  const loggedMessages: string[] = [];
+  const originalConsoleError = console.error;
+  console.error = (...args: Parameters<typeof console.error>) => {
+    loggedMessages.push(args.map(String).join(" "));
+  };
+  let response: Response;
+  try {
+    response = await postPasswordChange(token, {
+      currentPassword: "incorrect-current-password",
+      newPassword: "new-valid-password",
+    });
+  } finally {
+    console.error = originalConsoleError;
+  }
+  assert.equal(response.status, 401);
+  const errorBody = await readError(response);
+  assert.equal(errorBody.error.code, "CURRENT_PASSWORD_INVALID");
+  assert.equal(JSON.stringify(errorBody).includes(oldPassword), false);
+  assert.equal(
+    JSON.stringify(errorBody).includes("new-valid-password"),
+    false,
+  );
+  assert.equal(JSON.stringify(errorBody).includes(originalHash), false);
+  assert.equal(loggedMessages.length, 0);
+  assert.equal(
+    database
+      .prepare<[string], { password_hash: string }>(
+        "SELECT password_hash FROM users WHERE id = ?",
+      )
+      .get(user.id)?.password_hash,
+    originalHash,
+  );
+  assert.equal((await getCurrentUser(token)).status, 200);
+});
+
+test("validates password byte boundaries", () => {
+  const base = {
+    currentPassword: "current-password",
+  };
+
+  assert.equal(
+    changePasswordSchema.safeParse({
+      ...base,
+      newPassword: "1234567",
+    }).success,
+    false,
+  );
+  assert.equal(
+    changePasswordSchema.safeParse({
+      ...base,
+      newPassword: "12345678",
+    }).success,
+    true,
+  );
+  assert.equal(
+    changePasswordSchema.safeParse({
+      ...base,
+      newPassword: "é".repeat(36),
+    }).success,
+    true,
+  );
+  assert.equal(
+    changePasswordSchema.safeParse({
+      ...base,
+      newPassword: "é".repeat(37),
+    }).success,
+    false,
+  );
+});
+
+test("rejects invalid password changes at the API boundary", async () => {
+  const email = `${randomUUID()}@example.com`;
+  const currentPassword = "current-password-value";
+  const registration = await postRegistration({
+    name: "Password Validation",
+    email,
+    password: currentPassword,
+  });
+  assert.equal(registration.status, 201);
+  const token = getSessionToken(registration);
+
+  const invalidChanges = [
+    { currentPassword, newPassword: "1234567" },
+    { currentPassword, newPassword: "é".repeat(37) },
+    { currentPassword: "", newPassword: "new-valid-password" },
+  ];
+  for (const body of invalidChanges) {
+    const response = await postPasswordChange(token, body);
+    assert.equal(response.status, 400);
+    assert.equal((await readError(response)).error.code, "VALIDATION_ERROR");
+  }
+  assert.equal((await getCurrentUser(token)).status, 200);
+});
+
+test("changes the password, revokes every existing session, and requires login again", async () => {
+  const email = `${randomUUID()}@example.com`;
+  const oldPassword = "password-before-change";
+  const newPassword = "12345678";
+  const registration = await postRegistration({
+    name: "Password Change Success",
+    email,
+    password: oldPassword,
+  });
+  assert.equal(registration.status, 201);
+  const currentToken = getSessionToken(registration);
+  const user = (
+    (await registration.json()) as { data: { user: { id: string } } }
+  ).data.user;
+
+  const secondToken = randomBytes(32).toString("base64url");
+  const secondTokenHash = createHash("sha256")
+    .update(secondToken, "utf8")
+    .digest("hex");
+  database
+    .prepare<[string, string, string, string]>(
+      `INSERT INTO sessions (id, user_id, token_hash, expires_at)
+       VALUES (?, ?, ?, ?)`,
+    )
+    .run(
+      randomUUID(),
+      user.id,
+      secondTokenHash,
+      new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
+    );
+
+  const existingSessionHashes = database
+    .prepare<[string], { token_hash: string }>(
+      "SELECT token_hash FROM sessions WHERE user_id = ?",
+    )
+    .all(user.id)
+    .map((session) => session.token_hash);
+
+  const response = await postPasswordChange(currentToken, {
+    currentPassword: oldPassword,
+    newPassword,
+  });
+  assert.equal(response.status, 200);
+  const responseText = await response.text();
+  assert.deepEqual(JSON.parse(responseText), {
+    message: "Password updated successfully",
+  });
+  assert.equal(responseText.includes(oldPassword), false);
+  assert.equal(responseText.includes(newPassword), false);
+  assert.match(response.headers.get("set-cookie") ?? "", /Max-Age=0/i);
+
+  const newPasswordHash = database
+    .prepare<[string], { password_hash: string }>(
+      "SELECT password_hash FROM users WHERE id = ?",
+    )
+    .get(user.id)?.password_hash;
+  assert.ok(newPasswordHash);
+  assert.equal(responseText.includes(newPasswordHash), false);
+  assert.equal(await bcrypt.compare(newPassword, newPasswordHash), true);
+  assert.equal(await bcrypt.compare(oldPassword, newPasswordHash), false);
+
+  for (const tokenHash of existingSessionHashes) {
+    const session = database
+      .prepare<[string, string], { revoked_at: string | null }>(
+        "SELECT revoked_at FROM sessions WHERE user_id = ? AND token_hash = ?",
+      )
+      .get(user.id, tokenHash);
+    assert.ok(session?.revoked_at);
+  }
+  assert.equal((await getCurrentUser(currentToken)).status, 401);
+  assert.equal((await getCurrentUser(secondToken)).status, 401);
+
+  const loginResponse = await postLogin({ email, password: newPassword });
+  assert.equal(loginResponse.status, 200);
+  const newSessionToken = getSessionToken(loginResponse);
+  assert.equal((await getCurrentUser(newSessionToken)).status, 200);
 });
 
 test("returns only the authenticated user's public data from /me", async () => {

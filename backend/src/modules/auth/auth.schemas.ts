@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 const emailSchema = z.string().trim().toLowerCase().pipe(z.email());
-const passwordSchema = z
+export const passwordSchema = z
   .string()
   .min(8)
   .refine(
