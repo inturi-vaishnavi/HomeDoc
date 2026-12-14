@@ -163,3 +163,26 @@ For every important milestone, record:
 
 - Account deletion and application-resource authorization remain
   unimplemented.
+
+---
+
+## 14 December 2026 — Authorization & User Data Isolation Audit
+
+### Completed
+
+- Completed a read-only audit of authentication, database ownership relationships,
+  resource route registration, authorization tests, and related documentation.
+- Confirmed authentication and user-profile isolation are implemented.
+- Confirmed document, extraction, medication, medication-log, measurement, and
+  appointment APIs are not registered.
+- No resource-level cross-user exposure was verified because those endpoints
+  do not exist yet.
+- Identified that the existing foreign keys verify related records exist but do
+  not guarantee related records have the same owner.
+- Recommended implementing documents and extractions first because of their
+  sensitive medical content.
+
+### Remaining
+
+- Resource-level ownership enforcement and cross-user isolation tests remain
+  pending for all resource modules.

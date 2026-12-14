@@ -18,7 +18,7 @@ AI-assisted capabilities are planned as optional extensions rather than dependen
 | Database | SQLite | Implemented |
 | Database driver | better-sqlite3 | Implemented |
 | Validation | Zod | Dependency installed |
-| Authentication | bcryptjs, session-based authentication | Planned |
+| Authentication | bcryptjs, session-based authentication, auth routes, session middleware, and profile/password management | Implemented |
 | AI integration | To be evaluated | Planned |
 
 ## 3. High-Level Architecture
