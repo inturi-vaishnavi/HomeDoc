@@ -8,7 +8,7 @@
         "start": "node dist/server.js",
         "db:migrate": "tsx src/database/migrate.ts",
         "typecheck": "tsc --noEmit",
-        "test": "tsx --test tests/auth.registration.test.ts tests/storage.config.test.ts tests/document-upload.middleware.test.ts tests/document.validation.test.ts"
+        "test": "tsx --test tests/auth.registration.test.ts tests/storage.config.test.ts tests/document-upload.middleware.test.ts tests/document.validation.test.ts tests/document-upload.service.test.ts"
     },
     "keywords": [],
     "author": "",
