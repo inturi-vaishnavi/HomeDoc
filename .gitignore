@@ -19,6 +19,7 @@ coverage/
 *.db
 *.db-journal
 backend/data/
+/backend/storage/
 
 # Uploaded medical documents
 storage/uploads/*
